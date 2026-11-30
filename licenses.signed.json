@@ -1,1 +1,1 @@
-{"data": "{\"seq\":1796031943,\"issued\":\"2026-11-30T09:45:43+00:00\",\"devices\":{}}", "sig": "sJ4M8ZIlh5141+aFdMjeySibTeisiyhrsviIq22PZo3BLmo6X6GAbu1ycUSFb1H9pnwj+IAnF9JuUvjXc8hXCQ=="}
+{"data": "{\"seq\":1796033576,\"issued\":\"2026-11-30T10:12:56+00:00\",\"devices\":{\"1BF2-270A-C6D8-96F5\":{\"code\":\"C001\",\"status\":\"active\",\"expires\":\"\",\"apps\":[\"facebook\",\"instagram\",\"tiktok\"],\"message\":\"\",\"tester\":false}}}", "sig": "wZpkiEjtMiVjO8hrOX7u1G5txF1C0Sy7a/bCogDn8s/lyE2tiWdceOpAMVCtiCt1W2RkF8awLOj6Y6kB4W8IAA=="}
