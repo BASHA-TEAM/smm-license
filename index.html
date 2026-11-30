@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>لوحة العملاء</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c1f24;--dim:#6b7280;--line:#e3e6ea;--green:#1a7f37;--greenbg:#dcf3e3;--orange:#9a6700;--orangebg:#fff1cc;--red:#cf222e;--redbg:#ffe2e0;--grey:#57606a;--greybg:#eceff2;--blue:#0969da}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--dim:#8b949e;--line:#30363d;--green:#3fb950;--greenbg:#12301c;--orange:#d29922;--orangebg:#3a2a07;--red:#f85149;--redbg:#3d1416;--grey:#8b949e;--greybg:#21262d;--blue:#58a6ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.danger{color:var(--red);border-color:var(--red)}button.small{padding:3px 9px;font-size:13px}
+input,select,textarea{width:100%}label{display:block;font-size:13px;color:var(--dim);margin:8px 0 2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar .grow{flex:1}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;white-space:nowrap}
+.s-green{background:var(--greenbg);color:var(--green)}.s-orange{background:var(--orangebg);color:var(--orange)}
+.s-red{background:var(--redbg);color:var(--red)}.s-grey{background:var(--greybg);color:var(--grey)}
+.mono{font-family:ui-monospace,Consolas,monospace;direction:ltr;unicode-bidi:isolate}
+.row{display:grid;grid-template-columns:70px 1.2fr 190px 130px 100px 1.6fr;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+.row.head{color:var(--dim);font-size:13px}.row.click{cursor:pointer}.row.click:hover{background:var(--bg)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.dim{color:var(--dim);font-size:13px}
+.log div{font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal{background:var(--card);border-radius:12px;padding:16px;width:100%;max-width:460px;max-height:90vh;overflow:auto}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:8px;z-index:10}
+.err{color:var(--red);font-size:13px}.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{display:flex;gap:4px;align-items:center;color:var(--fg)}
+.chk input{width:auto}
+@media (max-width:760px){.row.head{display:none}.row{grid-template-columns:1fr auto;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:10px}
+.row>.c-name{grid-column:1}.row>.c-st{grid-column:2;grid-row:1}.row>.c-code{display:none}.row>.c-dev,.row>.c-exp{grid-column:1/3;font-size:13px}.row>.acts{grid-column:1/3}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+const HOST = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "BASHA-TEAM";
+const OWNER = HOST, PRIV = "smm-clients", PUB = "smm-license", REL = "smm-releases";
+const APPS = [["facebook", "فيسبوك"], ["instagram", "إنستغرام"], ["tiktok", "تيك توك"]];
+const DEVICE = /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/;
+// حفظ الدخول في المتصفح — بعض المتصفحات تمنعه (وضع خاص/إعدادات): الصفحة تعمل ويُطلب التوكن في كل مرة
+const store = {
+  get: () => { try { return sessionStorage.getItem("smm_t") || localStorage.getItem("smm_t") || ""; } catch (e) { return ""; } },
+  set: (v, remember) => { try { (remember ? localStorage : sessionStorage).setItem("smm_t", v); } catch (e) {} },
+  del: () => { try { sessionStorage.removeItem("smm_t"); localStorage.removeItem("smm_t"); } catch (e) {} }};
+let TOKEN = store.get();
+let DOC = null, LOG = [], LAST_PUB = null, FILTER = "all", QUERY = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const b64e = s => { let b = ""; new TextEncoder().encode(s).forEach(x => b += String.fromCharCode(x)); return btoa(b); };
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const today = () => new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Baghdad"}).format(new Date());
+const bgd = iso => new Intl.DateTimeFormat("ar-IQ-u-nu-latn", {timeZone: "Asia/Baghdad", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false}).format(new Date(iso));
+const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const addDays = (d, n) => new Date((dayNum(d) + n) * 864e5).toISOString().slice(0, 10);
+const days = n => n === 0 ? "اليوم" : n === 1 ? "يوم واحد" : n === 2 ? "يومين" : n <= 10 ? `${n} أيام` : `${n} يوماً`;
+
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com" + path, {...opts, cache: "no-store",
+    headers: {Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", ...(opts.headers || {})}});
+  if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; }
+  return r.status === 204 ? null : r.json();
+}
+
+function status(c) {
+  if (!c.device) return {cls: "s-grey", txt: "غير مفعّل", key: "none"};
+  if (c.status === "stolen") return {cls: "s-red", txt: "مُبلّغ عنه مسروق", key: "stopped"};
+  if (c.status !== "active") return {cls: "s-red", txt: "متوقف", key: "stopped"};
+  if (!c.expires) return {cls: "s-green", txt: "فعّال · دائم", key: "active"};
+  const left = dayNum(c.expires) - dayNum(today());
+  if (left < 0) return {cls: "s-red", txt: "منتهٍ", key: "stopped"};
+  if (left < 7) return {cls: "s-orange", txt: `${left === 0 ? "ينتهي اليوم" : days(left)} · جدّد`, key: "soon"};
+  return {cls: "s-green", txt: `فعّال · ${days(left)}`, key: "active"};
+}
+
+function login(msg = "") {
+  $("#app").innerHTML = `<div class="card" style="max-width:420px;margin:40px auto">
+    <h1>لوحة العملاء</h1><p class="dim">ادخل بتوكن GitHub صلاحيته repo ‏smm-clients فقط (Contents: Read and write).
+    لا يُحفظ في الصفحة نفسها.</p>
+    <label>التوكن</label><input id="tok" type="password" autocomplete="off" spellcheck="false">
+    <div class="chk" style="margin-top:8px"><label><input id="rem" type="checkbox"> تذكّرني على هذا الجهاز (لجهازك الشخصي فقط)</label></div>
+    <div class="err" id="lerr">${esc(msg)}</div>
+    <div style="margin-top:10px"><button class="primary" id="go">دخول</button></div></div>`;
+  $("#go").onclick = async () => {
+    TOKEN = $("#tok").value.trim();
+    try { await load(); } catch (e) { TOKEN = ""; return login(e.status === 401 || e.status === 404 ? "التوكن غير صحيح أو بلا صلاحية على smm-clients" : "تعذّر الاتصال بـ GitHub — حاول مرة أخرى"); }
+    store.set(TOKEN, $("#rem").checked);
+  };
+}
+
+function logout() { store.del(); TOKEN = ""; DOC = null; login(); }
+
+async function load() {
+  const f = await gh(`/repos/${OWNER}/${PRIV}/contents/clients.json`);
+  DOC = JSON.parse(b64d(f.content));
+  DOC.clients = DOC.clients || [];
+  const [log, pub] = await Promise.all([
+    gh(`/repos/${OWNER}/${PRIV}/commits?path=clients.json&per_page=40`).catch(() => []),
+    gh(`/repos/${OWNER}/${PUB}/commits?path=licenses.signed.json&per_page=1`).catch(() => [])]);
+  LOG = log.map(c => ({when: c.commit.author.date, what: c.commit.message.split("\n")[0]}));
+  LAST_PUB = pub[0] ? pub[0].commit.author.date : null;
+  render();
+}
+
+async function change(desc, fn) {
+  for (let i = 0; i < 2; i++) {                           // يقرأ أحدث نسخة قبل كل تعديل: لا يضيع تعديل من جهاز آخر
+    const path = `/repos/${OWNER}/${PRIV}/contents/clients.json`;
+    const f = await gh(path), doc = JSON.parse(b64d(f.content));
+    doc.clients = doc.clients || [];
+    if (fn(doc) === false) return;
+    try {
+      await gh(path, {method: "PUT", body: JSON.stringify({message: desc, sha: f.sha,
+        content: b64e(JSON.stringify(doc, null, 2) + "\n")})});
+      toast("حُفظ — يصل للعملاء خلال 5 إلى 10 دقائق");
+      return load();
+    } catch (e) { if (e.status !== 409 || i) { toast("لم يُحفظ — حاول مرة أخرى"); throw e; } }
+  }
+}
+const byCode = (doc, code) => doc.clients.find(c => c.code === code);
+
+function render() {
+  const pubTxt = LAST_PUB ? `آخر نشر ${bgd(LAST_PUB)}` + (LOG[0] && new Date(LOG[0].when) > new Date(LAST_PUB) ? " — جارٍ نشر آخر تعديل…" : "") : "لم يُنشر بعد";
+  const up = DOC.update || {};
+  const list = DOC.clients.filter(c => (FILTER === "all" || status(c).key === FILTER) &&
+    (!QUERY || [c.code, c.name, c.device, c.phone, c.place].join(" ").toLowerCase().includes(QUERY.toLowerCase())));
+  const count = k => DOC.clients.filter(c => status(c).key === k).length;
+  $("#app").innerHTML = `
+  <div class="card"><div class="bar"><h1 class="grow">لوحة العملاء</h1><span class="dim">${esc(pubTxt)}</span>
+    <button class="small" id="out">خروج</button></div></div>
+  <div class="card">
+    <div class="bar" style="margin-bottom:10px">
+      <button class="primary" id="add">+ إضافة عميل</button>
+      <select id="flt" style="width:auto">
+        <option value="all">الكل (${DOC.clients.length})</option><option value="active">فعّال (${count("active")})</option>
+        <option value="soon">قريب الانتهاء (${count("soon")})</option><option value="stopped">متوقف / منتهٍ (${count("stopped")})</option>
+        <option value="none">غير مفعّل (${count("none")})</option></select>
+      <input id="q" placeholder="بحث بالرمز أو الاسم" style="width:180px" value="${esc(QUERY)}">
+      <span class="grow"></span>
+      <button id="upd">نشر التحديث${up.channel && up.channel !== "off" ? ` (v${esc(up.version)} · ${up.channel === "beta" ? "تجربة" : "الجميع"})` : ""}</button>
+    </div>
+    <div class="row head"><div>الرمز</div><div>الاسم</div><div>رقم الجهاز</div><div>الحالة</div><div>الانتهاء</div><div>إجراءات</div></div>
+    ${list.map(c => { const s = status(c); return `<div class="row click" data-code="${esc(c.code)}">
+      <div class="c-code">${esc(c.code)}</div><div class="c-name"><b>${esc(c.code)}</b> · ${esc(c.name || "—")}${c.tester ? ' <span class="pill s-grey">تجريبي</span>' : ""}</div>
+      <div class="c-dev mono">${c.device ? esc(c.device) : '<span class="dim">بانتظار الرقم</span>'}</div>
+      <div class="c-st"><span class="pill ${s.cls}">${esc(s.txt)}</span></div>
+      <div class="c-exp">${esc(c.expires || "—")}</div>
+      <div class="acts">${c.device ? (c.status === "active" ? `<button class="small danger" data-act="stop">إيقاف</button>` : c.status === "stolen" ? `<button class="small" data-act="start">إلغاء بلاغ السرقة</button>` : `<button class="small" data-act="start">تفعيل</button>`) : `<button class="small" data-act="edit">إضافة الرقم</button>`}
+        <button class="small" data-act="extend">تمديد</button><button class="small" data-act="msg">رسالة</button></div></div>`; }).join("")
+      || '<p class="dim">لا يوجد عملاء بهذا الفلتر.</p>'}
+    <p class="dim">الضغط على أي عميل يفتح تفاصيله (الهاتف، المكان، البرامج، جهاز تجريبي، حذف).</p>
+  </div>
+  <div class="card log"><h2>سجل التعديلات</h2>${LOG.map(l => `<div><span class="dim">${esc(bgd(l.when))}</span> — ${esc(l.what)}</div>`).join("") || '<p class="dim">لا تعديلات بعد.</p>'}</div>`;
+  $("#out").onclick = logout;
+  $("#add").onclick = () => editDialog(null);
+  $("#upd").onclick = updateDialog;
+  $("#flt").value = FILTER;
+  $("#flt").onchange = e => { FILTER = e.target.value; render(); };
+  $("#q").oninput = e => { QUERY = e.target.value; clearTimeout(window._qt); window._qt = setTimeout(() => { render(); $("#q").focus(); }, 300); };
+  document.querySelectorAll(".row.click").forEach(r => r.onclick = ev => {
+    const code = r.dataset.code, act = ev.target.dataset && ev.target.dataset.act, c = DOC.clients.find(x => x.code === code);
+    if (act === "stop") stopDialog(c); else if (act === "start") startClient(c); else if (act === "extend") extendDialog(c);
+    else if (act === "msg") msgDialog(c); else editDialog(c);
+  });
+}
+
+function modal(html, onReady) {
+  const bg = document.createElement("div"); bg.className = "modal-bg";
+  bg.innerHTML = `<div class="modal">${html}</div>`;
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  document.body.appendChild(bg); onReady(bg, () => bg.remove());
+}
+
+function stopDialog(c) {
+  modal(`<h2>إيقاف ${esc(c.code)} — ${esc(c.name || "")}؟</h2>
+    <p class="dim">يتوقف برنامجه بعد العملية الجارية، خلال 30 دقيقة أو عند إعادة التشغيل.</p>
+    <label>رسالة للعميل (اختياري)</label><textarea id="m" rows="2">${esc(c.message || "")}</textarea>
+    <div class="bar" style="margin-top:12px"><button class="danger" id="ok">نعم، أوقف</button><button id="no">إلغاء</button></div>`,
+  (el, close) => { el.querySelector("#no").onclick = close;
+    el.querySelector("#ok").onclick = () => { const m = el.querySelector("#m").value.trim(); close();
+      change(`${c.code} · إيقاف` + (m ? ` · رسالة: ${m}` : ""), d => { const x = byCode(d, c.code); if (!x) return false; x.status = "suspended"; x.message = m; }); }; });
+}
+
+function startClient(c) {
+  change(`${c.code} · ${c.status === "stolen" ? "إلغاء بلاغ السرقة" : "تفعيل"}`, d => { const x = byCode(d, c.code); if (!x) return false; x.status = "active"; x.message = ""; });
+}
+
+function stolenDialog(c) {
+  modal(`<h2>بلاغ سرقة: ${esc(c.code)} — ${esc(c.name || "")}؟</h2>
+    <p class="dim">يتوقف البرنامج على هذا الجهاز فوراً (عند فتحه، أو خلال 30 دقيقة إن كان مفتوحاً) وتظهر عليه رسالة
+    «هذا الجهاز مُبلّغ عنه مسروق». يمكنك إلغاء البلاغ لاحقاً إن عاد الجهاز.</p>
+    <label>رسالة إضافية تظهر على الجهاز (اختياري)</label><textarea id="m" rows="2" maxlength="300"></textarea>
+    <div class="bar" style="margin-top:12px"><button class="danger" id="ok">نعم، بلّغ عن سرقة</button><button id="no">إلغاء</button></div>`,
+  (el, close) => { el.querySelector("#no").onclick = close;
+    el.querySelector("#ok").onclick = () => { const m = el.querySelector("#m").value.trim(); close();
+      change(`${c.code} · بلاغ سرقة` + (m ? ` · رسالة: ${m}` : ""), d => { const x = byCode(d, c.code); if (!x) return false; x.status = "stolen"; x.message = m; }); }; });
+}
+
+function extendDialog(c) {
+  const from = c.expires && c.expires > today() ? c.expires : today();
+  modal(`<h2>تمديد ${esc(c.code)} — ${esc(c.name || "")}</h2>
+    <p class="dim">الانتهاء الحالي: ${esc(c.expires || "دائم")} — التمديد يبدأ من ${esc(from)}</p>
+    <div class="bar"><button data-d="30">شهر</button><button data-d="90">3 أشهر</button><button data-d="365">سنة</button><button data-d="0">دائم</button></div>
+    <label>أو تاريخ محدد (بتوقيت بغداد)</label><input id="d" type="date" min="${today()}">
+    <div class="bar" style="margin-top:12px"><button class="primary" id="ok">حفظ التاريخ</button><button id="no">إلغاء</button></div>`,
+  (el, close) => {
+    const save = exp => { close(); change(`${c.code} · تمديد ${c.expires || "دائم"} ← ${exp || "دائم"}`, d => { const x = byCode(d, c.code); if (!x) return false; x.expires = exp; }); };
+    el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => save(+b.dataset.d ? addDays(from, +b.dataset.d) : ""));
+    el.querySelector("#ok").onclick = () => { const v = el.querySelector("#d").value; if (v) save(v); };
+    el.querySelector("#no").onclick = close;
+  });
+}
+
+function msgDialog(c) {
+  modal(`<h2>رسالة إلى ${esc(c.code)} — ${esc(c.name || "")}</h2>
+    <p class="dim">تظهر في نافذة الاشتراك داخل برنامجه. اتركها فارغة لحذف الرسالة.</p>
+    <textarea id="m" rows="3" maxlength="300">${esc(c.message || "")}</textarea>
+    <div class="bar" style="margin-top:12px"><button class="primary" id="ok">حفظ</button><button id="no">إلغاء</button></div>`,
+  (el, close) => { el.querySelector("#no").onclick = close;
+    el.querySelector("#ok").onclick = () => { const m = el.querySelector("#m").value.trim(); close();
+      change(`${c.code} · رسالة: ${m || "(حُذفت)"}`, d => { const x = byCode(d, c.code); if (!x) return false; x.message = m; }); }; });
+}
+
+function nextCode(doc) {
+  const n = Math.max(0, ...doc.clients.map(c => +(/^C(\d+)$/.exec(c.code) || [0, 0])[1]));
+  return "C" + String(n + 1).padStart(3, "0");
+}
+
+function editDialog(c) {
+  const isNew = !c, v = c || {apps: APPS.map(a => a[0]), status: "active", expires: addDays(today(), 30)};
+  modal(`<h2>${isNew ? "إضافة عميل" : `${esc(c.code)} — تفاصيل`}</h2>
+    <label>الاسم</label><input id="name" value="${esc(v.name)}">
+    <label>الهاتف</label><input id="phone" value="${esc(v.phone)}" dir="ltr">
+    <label>المكان</label><input id="place" value="${esc(v.place)}">
+    <label>رقم الجهاز (من شاشة البرنامج أو Device_ID)</label><input id="dev" class="mono" value="${esc(v.device)}" placeholder="XXXX-XXXX-XXXX-XXXX">
+    ${isNew ? `<label>تاريخ الانتهاء (فارغ = دائم)</label><input id="exp" type="date" value="${esc(v.expires)}">` : ""}
+    <label>البرامج المسموحة</label><div class="chk">${APPS.map(([k, t]) => `<label><input type="checkbox" data-app="${k}" ${(v.apps || []).includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</div>
+    <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="tester" ${v.tester ? "checked" : ""}> جهاز تجريبي (يصله التحديث أولاً)</label></div>
+    <div class="err" id="e"></div>
+    <div class="bar" style="margin-top:12px"><button class="primary" id="ok">حفظ</button><button id="no">إلغاء</button>
+      <span class="grow"></span>${isNew ? "" : (c.device && c.status !== "stolen" ? '<button class="danger" id="stolen">بلّغ عن سرقة</button>' : "") + '<button class="danger" id="del">حذف العميل</button>'}</div>`,
+  (el, close) => {
+    el.querySelector("#no").onclick = close;
+    el.querySelector("#ok").onclick = () => {
+      const dev = el.querySelector("#dev").value.toUpperCase().replace(/[^0-9A-F]/g, "").replace(/(.{4})(?=.)/g, "$1-");
+      const apps = [...el.querySelectorAll("[data-app]")].filter(x => x.checked).map(x => x.dataset.app);
+      if (dev && !DEVICE.test(dev)) return el.querySelector("#e").textContent = "رقم الجهاز غير صحيح — 16 حرفاً/رقماً بالشكل XXXX-XXXX-XXXX-XXXX";
+      if (!apps.length) return el.querySelector("#e").textContent = "اختر برنامجاً واحداً على الأقل";
+      if (dev && DOC.clients.some(x => x.device === dev && (!c || x.code !== c.code))) return el.querySelector("#e").textContent = "رقم الجهاز مستعمل لعميل آخر";
+      const f = {name: el.querySelector("#name").value.trim(), phone: el.querySelector("#phone").value.trim(),
+        place: el.querySelector("#place").value.trim(), device: dev, apps, tester: el.querySelector("#tester").checked};
+      close();
+      if (isNew) {
+        const exp = el.querySelector("#exp").value;
+        let code = "";
+        change(`إضافة عميل (${f.name || "بلا اسم"})`, d => { code = nextCode(d);
+          d.clients.push({code, ...f, status: "active", expires: exp, message: "", added: today()}); });
+      } else {
+        change(`${c.code} · تعديل التفاصيل` + (dev !== (c.device || "") ? ` · رقم الجهاز: ${dev || "(فارغ)"}` : ""),
+          d => { const x = byCode(d, c.code); if (!x) return false; Object.assign(x, f); });
+      }
+    };
+    const st = el.querySelector("#stolen");
+    if (st) st.onclick = () => { close(); stolenDialog(c); };
+    const del = el.querySelector("#del");
+    if (del) del.onclick = () => { close(); modal(`<h2>حذف ${esc(c.code)} — ${esc(c.name || "")} نهائياً؟</h2>
+      <p class="dim">يتوقف برنامجه (يصير «غير مفعّل») ولا يمكن التراجع إلا بإضافته من جديد.</p>
+      <div class="bar"><button class="danger" id="ok">نعم، احذف</button><button id="no">إلغاء</button></div>`,
+      (el2, close2) => { el2.querySelector("#no").onclick = close2;
+        el2.querySelector("#ok").onclick = () => { close2(); change(`${c.code} · حذف (${c.name || ""})`,
+          d => { const i = d.clients.findIndex(x => x.code === c.code); if (i < 0) return false; d.clients.splice(i, 1); }); }; }); };
+  });
+}
+
+async function updateDialog() {
+  let rels = [];
+  try { rels = await gh(`/repos/${OWNER}/${REL}/releases?per_page=5`); } catch (e) { rels = []; }
+  const up = DOC.update || {}, testers = DOC.clients.filter(c => c.tester && c.device).length;
+  modal(`<h2>نشر التحديث</h2>
+    <p class="dim">الحالي: ${up.channel && up.channel !== "off" ? `v${esc(up.version)} — ${up.channel === "beta" ? "للأجهزة التجريبية" : "للجميع"}` : "لا يوجد تحديث منشور"}</p>
+    <label>النسخة (آخر ما بناه GitHub)</label><select id="v">${rels.map(r => `<option value="${esc(r.tag_name.replace(/^v/, ""))}">${esc(r.tag_name)} — ${esc(bgd(r.published_at))}</option>`).join("") || "<option value=''>لا توجد نسخ في smm-releases</option>"}</select>
+    <p class="dim">الأجهزة التجريبية: ${testers}. جرّب على التجريبي أولاً، ثم انشر للجميع.</p>
+    <div class="chk"><label><input type="checkbox" id="urgent" ${up.urgent ? "checked" : ""}> تحديث عاجل (أمني) — يوقف العمل بأمان ويُثبَّت فوراً، ولا تعمل النسخة القديمة حتى يُثبَّت</label></div>
+    <p class="dim">بدون هذه العلامة: التحديث إجباري أيضاً لكنه ينتظر انتهاء العمل الجاري (أو الفتح القادم) ولا يقاطع أحداً.</p>
+    <div class="bar" style="margin-top:8px"><button id="beta">للتجربة فقط</button><button class="primary" id="all">للجميع</button>
+      <button class="danger" id="off">إيقاف التحديث</button><button id="no">إلغاء</button></div>`,
+  (el, close) => {
+    const save = ch => { const ver = el.querySelector("#v").value, urgent = el.querySelector("#urgent").checked;
+      if (ch !== "off" && !ver) return; close();
+      if (ch === "all" && !confirm(`نشر v${ver} لكل العملاء${urgent ? " كتحديث عاجل يوقف العمل الجاري" : ""}؟`)) return;
+      change(ch === "off" ? "التحديث · إيقاف" : `التحديث · v${ver} · ${ch === "beta" ? "للتجربة" : "للجميع"}${urgent ? " · عاجل" : ""}`,
+        d => { d.update = ch === "off" ? {version: "", channel: "off"} : {version: ver, channel: ch, urgent}; }); };
+    el.querySelector("#beta").onclick = () => save("beta"); el.querySelector("#all").onclick = () => save("all");
+    el.querySelector("#off").onclick = () => save("off"); el.querySelector("#no").onclick = close;
+  });
+}
+
+if (TOKEN) load().catch(() => login("انتهت صلاحية الدخول — ادخل من جديد")); else login();
+</script>
+</body>
+</html>
