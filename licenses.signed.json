@@ -1,1 +1,1 @@
-{"data": "{\"seq\":1796035837,\"issued\":\"2026-11-30T10:50:37+00:00\",\"devices\":{}}", "sig": "mb9HnxSfU1zlj4aPa+fNiL/ImCPfQO2+guf3qJqMuc9+Uyk6HQAW52nFT749K+KgnufTV4iSXzigh1zZ/BKnCA=="}
+{"data": "{\"seq\":1796110130,\"issued\":\"2026-12-01T07:28:50+00:00\",\"devices\":{\"CBA7-BC1A-281F-685C\":{\"code\":\"C001\",\"status\":\"active\",\"expires\":\"\",\"apps\":[\"facebook\",\"instagram\",\"tiktok\"],\"message\":\"\",\"tester\":false}}}", "sig": "dZEJ2U9S2/53zPaJOcsP/+QTmWYfchwTBfAZp3S+GrMr+ODrL+1wwpdJ0dcYSVrRL4QtoEoAYMpiWyP8lK1jCQ=="}
