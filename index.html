@@ -118,7 +118,7 @@ async function change(desc, fn) {
     try {
       await gh(path, {method: "PUT", body: JSON.stringify({message: desc, sha: f.sha,
         content: b64e(JSON.stringify(doc, null, 2) + "\n")})});
-      toast("حُفظ — يصل للعملاء خلال 5 إلى 10 دقائق");
+      toast("حُفظ — يصل للعملاء خلال دقيقة إلى دقيقتين");
       return load();
     } catch (e) { if (e.status !== 409 || i) { toast("لم يُحفظ — حاول مرة أخرى"); throw e; } }
   }
@@ -179,7 +179,7 @@ function modal(html, onReady) {
 
 function stopDialog(c) {
   modal(`<h2>إيقاف ${esc(c.code)} — ${esc(c.name || "")}؟</h2>
-    <p class="dim">يتوقف برنامجه بعد العملية الجارية، خلال 30 دقيقة أو عند إعادة التشغيل.</p>
+    <p class="dim">يُغلق برنامجه فوراً (خلال دقيقة إلى دقيقتين) بكل عملياته، ولا يعمل حتى تفعّله.</p>
     <label>رسالة للعميل (اختياري)</label><textarea id="m" rows="2">${esc(c.message || "")}</textarea>
     <div class="bar" style="margin-top:12px"><button class="danger" id="ok">نعم، أوقف</button><button id="no">إلغاء</button></div>`,
   (el, close) => { el.querySelector("#no").onclick = close;
@@ -193,7 +193,7 @@ function startClient(c) {
 
 function stolenDialog(c) {
   modal(`<h2>بلاغ سرقة: ${esc(c.code)} — ${esc(c.name || "")}؟</h2>
-    <p class="dim">يتوقف البرنامج على هذا الجهاز فوراً (عند فتحه، أو خلال 30 دقيقة إن كان مفتوحاً) وتظهر عليه رسالة
+    <p class="dim">يُغلق البرنامج على هذا الجهاز فوراً (خلال دقيقة إلى دقيقتين) وتظهر عليه رسالة
     «هذا الجهاز مُبلّغ عنه مسروق». يمكنك إلغاء البلاغ لاحقاً إن عاد الجهاز.</p>
     <label>رسالة إضافية تظهر على الجهاز (اختياري)</label><textarea id="m" rows="2" maxlength="300"></textarea>
     <div class="bar" style="margin-top:12px"><button class="danger" id="ok">نعم، بلّغ عن سرقة</button><button id="no">إلغاء</button></div>`,
